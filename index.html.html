@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>아산 상회 KPI 트래킹 대시보드</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.0/dist/chart.umd.js"></script>
+<style>
+:root { color-scheme: light;
+  --navy:#1E2761; --ice:#CADCFC; --bg:#F7F8FB; --card:#fff; --line:#E5E7EB;
+  --muted:#6B7280; --text:#111827; --good:#16A34A; --warn:#F59E0B; --bad:#DC2626;
+  --accent:#F96167; --rev:#B85042; --cost:#2C5F2D; --mom:#065A82; }
+* { box-sizing:border-box; }
+body { margin:0; font-family:'맑은 고딕','Malgun Gothic','Segoe UI',sans-serif;
+  background:var(--bg); color:var(--text); font-size:14px; }
+.wrap { max-width:1400px; margin:0 auto; padding:20px; }
+.live-banner { background:#16A34A; color:#fff; padding:10px 16px; border-radius:8px;
+  margin-bottom:14px; font-size:12px; display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; }
+.live-banner a { color:#fff; text-decoration:underline; word-break:break-all; }
+.live-banner .pulse { display:inline-block; width:8px; height:8px; background:#fff;
+  border-radius:50%; margin-right:6px; animation:pulse 2s infinite; }
+@keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+header { background:linear-gradient(135deg,#1E2761 0%,#2F3C7E 100%); color:#fff;
+  padding:24px 28px; border-radius:14px; display:flex; justify-content:space-between;
+  align-items:center; margin-bottom:20px; box-shadow:0 6px 20px rgba(30,39,97,.15); }
+header h1 { margin:0; font-size:22px; font-weight:700; }
+header .meta { font-size:12px; color:#CADCFC; margin-top:6px; }
+header .gen { font-size:11px; color:#CADCFC; text-align:right; }
+.stats { display:grid; grid-template-columns:repeat(4,1fr); gap:14px; margin-bottom:20px; }
+.stat { background:var(--card); padding:18px; border-radius:12px; border:1px solid var(--line); }
+.stat .label { font-size:11px; color:var(--muted); margin-bottom:6px; }
+.stat .value { font-size:26px; font-weight:700; color:var(--navy); }
+.stat .sub { font-size:10px; color:var(--muted); margin-top:3px; }
+.tabs { display:flex; gap:4px; margin-bottom:14px; border-bottom:2px solid var(--line); }
+.tab { padding:10px 16px; cursor:pointer; font-size:13px; color:var(--muted);
+  border-bottom:2px solid transparent; margin-bottom:-2px; font-weight:500; }
+.tab.active { color:var(--navy); border-bottom-color:var(--accent); font-weight:700; }
+.tab-panel { display:none; } .tab-panel.active { display:block; }
+.section-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+.section-head h2 { font-size:16px; font-weight:700; margin:0; color:var(--navy);
+  display:flex; align-items:center; gap:8px; }
+.section-head h2::before { content:""; width:4px; height:16px; background:var(--accent); border-radius:2px; }
+.section-head select { padding:6px 12px; border:1px solid var(--line); border-radius:6px; font-size:12px; background:#fff; }
+.badge { display:inline-block; padding:3px 8px; border-radius:10px; font-size:10px; font-weight:600; margin-left:6px; }
+.badge.rev { background:#FCE4DE; color:var(--rev); }
+.badge.cost { background:#E1ECCF; color:var(--cost); }
+.badge.mom { background:#D6E8F2; color:var(--mom); }
+.summary-bars { display:grid; grid-template-columns:1fr; gap:8px; }
+.sum-row { display:grid; grid-template-columns:240px 1fr 80px; gap:12px;
+  align-items:center; padding:10px 12px; background:var(--card);
+  border:1px solid var(--line); border-radius:8px; font-size:13px; }
+.sum-row .name { font-weight:600; }
+.sum-row .name .field { font-size:10px; color:var(--muted); display:block; margin-top:2px; }
+.sum-bar { height:14px; background:#F0F0F0; border-radius:7px; overflow:hidden; }
+.sum-bar > div { height:100%; border-radius:7px; transition:width .4s; }
+.sum-row .pct { text-align:right; font-weight:700; }
+.chart-card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px; height:380px; }
+.card-grid { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; }
+.team-card { background:var(--card); border-radius:12px; border:1px solid var(--line); padding:18px; }
+.team-card .head { display:flex; justify-content:space-between; align-items:flex-start;
+  margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--line); }
+.team-card h3 { margin:0; font-size:15px; }
+.team-card .ceo { font-size:11px; color:var(--muted); margin-top:2px; }
+.kpi-block h4 { font-size:10px; color:var(--muted); margin:8px 0 6px 0;
+  text-transform:uppercase; letter-spacing:.08em; }
+.kpi-row { display:grid; grid-template-columns:1fr 100px 80px;
+  gap:8px; align-items:center; padding:6px 0; border-bottom:1px dashed #EEE; font-size:12px; }
+.kpi-row:last-child { border-bottom:none; }
+.kpi-row.core { background:#FFF8E7; border-radius:6px; padding:8px 10px; margin-bottom:4px; border-bottom:none; }
+.kpi-row.core .name { font-weight:700; color:var(--navy); }
+.kpi-row .target { font-size:10px; color:var(--muted); text-align:right; }
+.kpi-row .ach { font-weight:700; text-align:right; font-size:13px; }
+.kpi-row .ach.na { color:#BBB; font-weight:400; }
+.ach.good { color:var(--good); } .ach.warn { color:var(--warn); } .ach.bad { color:var(--bad); }
+.progress { grid-column:1/-1; margin-top:4px; height:5px; background:#F0F0F0; border-radius:3px; overflow:hidden; }
+.progress > div { height:100%; border-radius:3px; }
+.progress.good > div { background:var(--good); }
+.progress.warn > div { background:var(--warn); }
+.progress.bad > div { background:var(--bad); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="live-banner">
+    <div><span class="pulse"></span><b>이 파일은 정적 캡처본입니다 (W1 데이터)</b> · 실시간 라이브는 ↗</div>
+    <a href="https://script.google.com/macros/s/AKfycbwTFM8GTB00zbeOiUkapouzAWfJvGlwFj3Jzk8QxYwhOby-XSsPVQeSELmsBOatB0KJZQ/exec" target="_blank">▶ 라이브 웹앱 열기</a>
+  </div>
+
+  <header>
+    <div>
+      <h1>아산 상회 KPI 트래킹 대시보드</h1>
+      <div class="meta">10개 참여팀 · 격주 12회 체크포인트 · 2026.05 ~ 2026.10</div>
+    </div>
+    <div class="gen">생성일시<br><b id="gen-time"></b></div>
+  </header>
+
+  <div class="stats">
+    <div class="stat"><div class="label">참여 팀</div><div class="value">10</div><div class="sub">3개 트랙 분류</div></div>
+    <div class="stat"><div class="label">설정 KPI</div><div class="value">60</div><div class="sub">팀당 핵심 2 + 보조 4</div></div>
+    <div class="stat"><div class="label">완료 체크포인트</div><div class="value">1 / 12</div><div class="sub">CP01 (2026-05-04)</div></div>
+    <div class="stat"><div class="label">전체 평균 달성률</div><div class="value">9.3%</div><div class="sub">입력된 KPI 기준</div></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="overview">전체 현황</div>
+    <div class="tab" data-tab="trend">시계열 추이</div>
+    <div class="tab" data-tab="teams">팀별 KPI 카드</div>
+  </div>
+
+  <section class="tab-panel active" id="panel-overview">
+    <div class="section-head"><h2>10팀 평균 달성률 (CP01 기준)</h2></div>
+    <div class="summary-bars" id="summary-bars"></div>
+  </section>
+
+  <section class="tab-panel" id="panel-trend">
+    <div class="section-head">
+      <h2>체크포인트별 달성률 추이</h2>
+      <select id="trend-team"><option value="all">전체 팀 평균</option></select>
+    </div>
+    <div class="chart-card"><canvas id="trend-chart"></canvas></div>
+  </section>
+
+  <section class="tab-panel" id="panel-teams">
+    <div class="section-head">
+      <h2>팀별 KPI 카드</h2>
+      <select id="team-filter"><option value="all">전체 팀</option></select>
+    </div>
+    <div class="card-grid" id="team-cards"></div>
+  </section>
+</div>
+
+<script>
+const TEAMS = [
+  {id:"T01",name:"프라임텍E&C",ceo:"신광성",field:"부동산/건설",track:"비용절감"},
+  {id:"T02",name:"Foranet",ceo:"Casimir Agossou",field:"인사/비즈니스",track:"동력강화"},
+  {id:"T03",name:"Konnect Co. Ltd",ceo:"Ravi Shankar Pandit",field:"블록체인/딥테크",track:"동력강화"},
+  {id:"T04",name:"Lychee",ceo:"BAO HAN",field:"여행/레저",track:"매출확대"},
+  {id:"T05",name:"NextGen",ceo:"SORONZONBOLOR N. ERDENE",field:"교육",track:"동력강화"},
+  {id:"T06",name:"Taste Vision Korea",ceo:"Suponpun Perada",field:"푸드/농업",track:"매출확대"},
+  {id:"T07",name:"Wells (웰스)",ceo:"KONG ZHI TENG",field:"여행/레저",track:"동력강화"},
+  {id:"T08",name:"주싑회사 몬죠",ceo:"Muqeet Abdul",field:"환경/에너지",track:"매출확대"},
+  {id:"T09",name:"주식회사 온글림",ceo:"허빈",field:"광고/마케팅",track:"매출확대"},
+  {id:"T10",name:"주식회사 인천로보틱스",ceo:"Wang Jia Shen",field:"물류",track:"비용절감"},
+];
+const KPIS = [
+  ["T01","핵심","신규 B2B 영업 리드 수","월 10건+"],
+  ["T01","핵심","OEM/시공 계약 체결 금액","누적 5억+"],
+  ["T01","보조","생산 단가 절감률","10%↓"],
+  ["T01","보조","재고 회전율","2회+/월"],
+  ["T01","보조","운영 자동화율","70%+"],
+  ["T01","보조","지원금/투자 조달액","목표 설정"],
+  ["T02","핵심","대학 파트너십 체결 수","분기 5건+"],
+  ["T02","핵심","유료 전환 고객 수","월 20건+"],
+  ["T02","보조","MAU","1,000명+"],
+  ["T02","보조","ARPU","월 1만원+"],
+  ["T02","보조","고객 인터뷰/상담 누적","월 50건+"],
+  ["T02","보조","B2B 영업 리드 수","월 30건+"],
+  ["T03","핵심","베타→유료 전환율","5%+"],
+  ["T03","핵심","파트너사 실제 수익 매출","월 10백만원+"],
+  ["T03","보조","월 매출 / MRR","100만~1,000만원"],
+  ["T03","보조","DAU/MAU","20%+"],
+  ["T03","보조","신규 파트너사 확보 수","월 3건+"],
+  ["T03","보조","NPS","30점+"],
+  ["T04","핵심","월 매출 / GMV","월 5,000만원+"],
+  ["T04","핵심","제휴 상점 수","누적 100개+"],
+  ["T04","보조","객단가(AOV)","3만원+"],
+  ["T04","보조","재구매율","30%+"],
+  ["T04","보조","앱 DAU/MAU","20%+"],
+  ["T04","보조","취급 카테고리 수","분기 2개씩 확장"],
+  ["T05","핵심","초기 유료 고객 수","월 30명+"],
+  ["T05","핵심","MVP 테스트 횟수","월 2회+"],
+  ["T05","보조","고객 인터뷰 수","30건+"],
+  ["T05","보조","베타 사용자 수","500명+"],
+  ["T05","보조","투자/지원금 유치액","목표 설정"],
+  ["T05","보조","현지 파트너 학원 수","분기 5건+"],
+  ["T06","핵심","B2B 실 구매 계약 전환 수","분기 3건+"],
+  ["T06","핵심","재주문/재구매율","30%+"],
+  ["T06","보조","월 매출","월 1,000만원+"],
+  ["T06","보조","신규 B2B 영업 리드 수","월 10건+"],
+  ["T06","보조","B2B 객단가","100만원+"],
+  ["T06","보조","제품 라인업/SKU 수","분기 2개+"],
+  ["T07","핵심","말레이시아 학교 파트너십","분기 5건+"],
+  ["T07","핵심","MVP 시장 검증 인터뷰/사용자 수","100건+"],
+  ["T07","보조","고객 인터뷰 수","월 30건+"],
+  ["T07","보조","문제 가설 수립/검증","3건+/3회+"],
+  ["T07","보조","관광·웰니스 콘텐츠 등록 수","월 20개+"],
+  ["T07","보조","DAU/MAU(베타)","20%+"],
+  ["T08","핵심","B2G 계약/MOU 체결 수","분기 2건+"],
+  ["T08","핵심","공공기관 영업 리드 수","월 10건+"],
+  ["T08","보조","파일럿 프로젝트 수","분기 2건+"],
+  ["T08","보조","월 매출 / 계약금액","월 5,000만원+"],
+  ["T08","보조","예측 정확도 유지율","94.89% 이상"],
+  ["T08","보조","투자/지원금 조달액","목표 설정"],
+  ["T09","핵심","K-뷰티 유료 고객 수","월 10사+"],
+  ["T09","핵심","메이저 에이전시 파트너십","분기 3건+"],
+  ["T09","보조","MRR","월 2,000만원+"],
+  ["T09","보조","ARPU","월 100만원+"],
+  ["T09","보조","DAU/MAU","30%+"],
+  ["T09","보조","NPS","30점+"],
+  ["T10","핵심","신규 로봇 판매/렌탈 대수","월 50대+"],
+  ["T10","핵심","하드웨어 매출총이익률(GPM)","30%+"],
+  ["T10","보조","월 매출 / 서비스 매출","월 1억원+"],
+  ["T10","보조","생산 단가 절감률","10%↓"],
+  ["T10","보조","기존 고객 추가 도입율","20%+"],
+  ["T10","보조","CAC","100만원↓"],
+];
+const CHECKPOINTS = ["CP01","CP02","CP03","CP04","CP05","CP06","CP07","CP08","CP09","CP10","CP11","CP12"];
+const CP_DATES = ["05-04","05-18","06-01","06-15","06-29","07-13","07-27","08-10","08-24","09-07","09-21","10-05"];
+const ACTUAL = [
+  ["T01","신규 B2B 영업 리드 수",0,16.67],
+  ["T01","OEM/시공 계약 체결 금액",0,2.00],
+];
+const TRACK_COLOR = {매출확대:"#B85042", 비용절감:"#2C5F2D", 동력강화:"#065A82"};
+const TRACK_BADGE = {매출확대:"rev", 비용절감:"cost", 동력강화:"mom"};
+
+function achColor(v) { if (v == null) return ""; if (v >= 80) return "good"; if (v >= 50) return "warn"; return "bad"; }
+function colorHex(c) { return c==="good"?"#16A34A":c==="warn"?"#F59E0B":c==="bad"?"#DC2626":"#CCC"; }
+function getAch(t,n,c) { const r = ACTUAL.find(x => x[0]===t && x[1]===n && x[2]===c); return r ? r[3] : null; }
+function teamAvg(t,c) { const ks = KPIS.filter(k => k[0]===t); const v = ks.map(k => getAch(t,k[2],c)).filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : 0; }
+
+document.getElementById("gen-time").textContent = new Date().toISOString().slice(0,16).replace("T"," ");
+
+function renderOverview() {
+  const rows = TEAMS.map(t => ({team:t, avg:teamAvg(t.id, 0)}));
+  rows.sort((a,b) => b.avg - a.avg);
+  document.getElementById("summary-bars").innerHTML = rows.map(({team, avg}) => {
+    const cls = avg > 0 ? achColor(avg) : "";
+    const color = avg > 0 ? colorHex(cls) : "#CCC";
+    return `<div class="sum-row"><div class="name">${team.name}<span class="field">${team.field} <span class="badge ${TRACK_BADGE[team.track]}">${team.track}</span></span></div><div class="sum-bar"><div style="width:${Math.min(avg,100)}%; background:${color}"></div></div><div class="pct" style="color:${color}">${avg > 0 ? avg.toFixed(1)+"%" : "-"}</div></div>`;
+  }).join("");
+}
+renderOverview();
+
+TEAMS.forEach(t => {
+  ["trend-team","team-filter"].forEach(id => {
+    const o = document.createElement("option"); o.value = t.id; o.textContent = t.name;
+    document.getElementById(id).appendChild(o);
+  });
+});
+
+let trendChart;
+function renderTrend(teamId="all") {
+  const labels = CHECKPOINTS.map((c,i) => `${c}\n${CP_DATES[i]}`);
+  let datasets;
+  if (teamId === "all") {
+    datasets = TEAMS.map(t => ({
+      label: t.name,
+      data: CHECKPOINTS.map((_,i) => { const v = teamAvg(t.id, i); return v > 0 ? v : null; }),
+      borderColor: TRACK_COLOR[t.track], backgroundColor: TRACK_COLOR[t.track]+"22",
+      tension: 0.3, spanGaps: true, borderWidth: 2,
+    }));
+  } else {
+    const palette = ["#1E2761","#F96167","#2C5F2D","#065A82","#B85042","#F59E0B"];
+    const teamKpis = KPIS.filter(k => k[0]===teamId);
+    datasets = teamKpis.map((k, i) => ({
+      label: (k[1]==="핵심"?"★ ":"  ") + k[2],
+      data: CHECKPOINTS.map((_,ci) => getAch(teamId, k[2], ci)),
+      borderColor: palette[i % palette.length], backgroundColor: palette[i % palette.length]+"22",
+      tension: 0.3, spanGaps: true,
+      borderWidth: k[1]==="핵심"?3:1.5, borderDash: k[1]==="핵심"?[]:[4,4],
+    }));
+  }
+  if (trendChart) trendChart.destroy();
+  trendChart = new Chart(document.getElementById("trend-chart"), {
+    type:"line", data:{labels, datasets},
+    options:{ maintainAspectRatio:false, responsive:true,
+      plugins:{ legend:{position:"right", labels:{font:{size:10}}},
+        tooltip:{callbacks:{label:c => c.dataset.label+": "+(c.parsed.y?.toFixed(1) ?? "-")+"%"}}},
+      scales:{ y:{min:0, max:120, title:{display:true, text:"달성률 (%)"}, grid:{color:"#EEE"}},
+        x:{grid:{display:false}}}}
+  });
+}
+renderTrend();
+document.getElementById("trend-team").addEventListener("change", e => renderTrend(e.target.value));
+
+function renderTeamCards() {
+  const filter = document.getElementById("team-filter").value;
+  const filtered = filter === "all" ? TEAMS : TEAMS.filter(t => t.id === filter);
+  document.getElementById("team-cards").innerHTML = filtered.map(t => {
+    const teamKpis = KPIS.filter(k => k[0]===t.id);
+    const core = teamKpis.filter(k => k[1]==="핵심");
+    const sub = teamKpis.filter(k => k[1]==="보조");
+    function row(k) {
+      const ach = getAch(t.id, k[2], 0);
+      const cls = achColor(ach);
+      return `<div class="kpi-row ${k[1]==="핵심"?"core":""}"><div class="name">${k[1]==="핵심"?"★ ":""}${k[2]}</div><div class="target">목표: ${k[3]}</div><div class="ach ${ach != null ? cls : "na"}">${ach != null ? ach.toFixed(2)+"%" : "미입력"}</div>${ach != null ? `<div class="progress ${cls}"><div style="width:${Math.min(ach,100)}%"></div></div>` : ""}</div>`;
+    }
+    return `<div class="team-card"><div class="head"><div><h3>${t.name} <span class="badge ${TRACK_BADGE[t.track]}">${t.track}</span></h3><div class="ceo">대표: ${t.ceo} · ${t.field}</div></div></div><div class="kpi-block"><h4>★ 핵심 지표</h4>${core.map(row).join("")}<h4 style="margin-top:12px;">보조 지표</h4>${sub.map(row).join("")}</div></div>`;
+  }).join("");
+}
+renderTeamCards();
+document.getElementById("team-filter").addEventListener("change", renderTeamCards);
+
+document.querySelectorAll(".tab").forEach(tab => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+    document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
+    tab.classList.add("active");
+    document.getElementById("panel-"+tab.dataset.tab).classList.add("active");
+  });
+});
+</script>
+</body>
+</html>
